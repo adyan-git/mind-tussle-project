@@ -140,7 +140,7 @@ if (!JWT_SECRET) {
 export const registerUser = async (req, res) => {
     logger.info(`Attempting to register user with email: ${req.body.email}`);
     try {
-        const { name, email, password, role } = req.body;
+        const { name, email, password } = req.body;
 
         const existingUser = await UserQuiz.findOne({ email: email.toLowerCase() });
         if (existingUser) {
@@ -160,7 +160,7 @@ export const registerUser = async (req, res) => {
             name: name.trim(),
             email: email.toLowerCase().trim(),
             password: hashedPassword,
-            role: role === 'admin' ? 'admin' : 'user'
+            role: "user"
         });
 
         // SECURITY: Save IP address if valid (not 'unknown' or invalid format)

@@ -1,7 +1,7 @@
 import express from "express";
 import { registerUser, loginUser, getAllUsers, updateUserRole, updateUserTheme, logoutUser, saveCustomTheme, getCustomThemes, deleteCustomTheme, bookmarkQuiz, removeBookmark, getBookmarkedQuizzes, getUserProfile, updateUserProfile, updateUserPreferences, updatePrivacySettings, changePassword, deleteAccount } from "../controllers/userController.js";
 import { getStreakAndGoals, updateDailyGoals, updateDailyActivity } from "../controllers/streakController.js";
-import { verifyToken } from "../middleware/auth.js";
+import { verifyToken, adminOnly } from "../middleware/auth.js";
 import { roleUpdateLimiter } from "../middleware/rateLimiting.js";
 import mongoose from "mongoose";
 import { validate, registerSchema, loginSchema } from "../middleware/validation.js";
@@ -152,7 +152,10 @@ const getClientIP = (req) => {
 // Google OAuth Callback
 router.get(
     "/google/callback",
-    passport.authenticate("google", { session: false, failureRedirect: "/login" }),
+    passport.authenticate("google", {
+        session: false,
+        failureRedirect: `${process.env.FRONTEND_URL || "http://localhost:5173"}/login`
+    }),
     async (req, res) => {
         try {
             const { token, user: userData } = req.user;
@@ -315,7 +318,7 @@ router.put("/privacy", verifyToken, clearCacheByPattern("/api/users"), updatePri
 router.put("/password", verifyToken, changePassword);
 router.delete("/account", verifyToken, deleteAccount);
 
-router.patch("/update-role", roleUpdateLimiter, verifyToken, clearCacheByPattern("/api/users"), updateUserRole);
+router.patch("/update-role", roleUpdateLimiter, verifyToken, adminOnly, clearCacheByPattern("/api/users"), updateUserRole);
 router.post("/:id/theme", verifyToken, clearCacheByPattern("/api/users"), updateUserTheme);
 router.post("/:id/custom-theme", verifyToken, clearCacheByPattern("/api/users"), saveCustomTheme);
 router.get("/:id/custom-themes", verifyToken, getCustomThemes);

@@ -17,6 +17,7 @@
     "start": "node --require dotenv/config server.js",
     "dev": "nodemon --require dotenv/config server.js",
     "seed": "node scripts/seed.js",
+    "create-admin": "node scripts/createAdmin.js",
     "lint": "eslint .",
     "check-models": "node --require dotenv/config utils/checkGeminiModels.js",
     "db:index": "node utils/initIndices.js"

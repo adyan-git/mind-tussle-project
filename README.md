@@ -180,7 +180,7 @@ GEMINI_API_KEY=
 # Optional (Google OAuth)
 GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
-GOOGLE_CALLBACK_URL=http://localhost:5000/api/auth/google/callback
+GOOGLE_CALLBACK_URL=http://localhost:5000/api/users/google/callback
 ```
 
 For frontend production deployments, configure:
@@ -250,6 +250,7 @@ Local URLs:
 | `npm run test:watch` | Run Jest in watch mode |
 | `npm run test:coverage` | Run Jest with coverage |
 | `npm run seed` | Seed backend data |
+| `npm run create-admin` | Create the first admin account (prompts for details) |
 | `npm run check-models` | Check Gemini model availability |
 | `npm run db:index` | Initialize/ensure MongoDB indexes |
 
