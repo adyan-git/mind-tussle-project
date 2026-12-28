@@ -3,6 +3,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import "../App.css";
 import "./TakeQuiz.css";
 import axios from "../utils/axios";
+import config from "../config/config.js";
 import Spinner from "../components/Spinner";
 import Loading from "../components/Loading";
 import NotificationModal from "../components/NotificationModal";
@@ -615,8 +616,7 @@ const TakeQuiz = () => {
 
         // Page unload handler (browser close, refresh, navigation)
         const handleBeforeUnload = (_event) => {
-            if (!hasAutoSubmitted && !isSubmittingRef.current) {
-                // Use sendBeacon for reliable data sending on page unload
+            if (!hasAutoSubmitted && !isSubmittingRef.current && !isQuizCompleted && Object.keys(answers).length > 0) {
                 const user = JSON.parse(localStorage.getItem("user"));
                 if (user && quiz) {
                     // Calculate score properly before sending
@@ -657,9 +657,16 @@ const TakeQuiz = () => {
                         reason: "Page unload"
                     };
 
-                    // Send data using sendBeacon
-                    const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
-                    navigator.sendBeacon(`/api/reports`, blob);
+                    // sendBeacon can't carry the auth header the API needs
+                    fetch(`${config.BACKEND_URL}/api/reports`, {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json",
+                            Authorization: `Bearer ${localStorage.getItem("token")}`
+                        },
+                        body: JSON.stringify(data),
+                        keepalive: true
+                    }).catch(() => {});
                 }
             }
         };
@@ -670,7 +677,7 @@ const TakeQuiz = () => {
         return () => {
             window.removeEventListener('beforeunload', handleBeforeUnload);
         };
-    }, [quiz, hasAutoSubmitted, autoSubmitQuiz, navigate, answers, answerTimes, optionLetters, exitFullScreen]);
+    }, [quiz, id, hasAutoSubmitted, isQuizCompleted, autoSubmitQuiz, navigate, answers, answerTimes, optionLetters, exitFullScreen]);
 
     // Initialize quiz after a short delay to prevent false auto-submits
     useEffect(() => {

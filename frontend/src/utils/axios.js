@@ -143,7 +143,8 @@ instance.interceptors.response.use(
             }, 5000);
         }
 
-        if (status === 403) {
+        // The API also answers 403 when a signed-in user isn't allowed to do something.
+        if (status === 403 && error.response.data?.message === "Invalid or expired token.") {
             // Create a more elegant notification for authentication failure
             const notification = document.createElement('div');
             notification.style.cssText = `
