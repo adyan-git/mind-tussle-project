@@ -1,6 +1,7 @@
 import { Schema, model } from "mongoose";
 
 const WrittenTestReportSchema = new Schema({
+    user: { type: Schema.Types.ObjectId, ref: "UserQuiz" },
     username: { type: String, required: true },
     testName: { type: String, required: true },
     score: { type: Number, required: true },

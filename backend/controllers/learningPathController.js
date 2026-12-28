@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import { LearningPath, UserPathProgress, Competency, UserCompetency } from "../models/LearningPath.js";
 import User from "../models/User.js";
 import Report from "../models/Report.js";
+import { ownReports } from "../utils/reportAccess.js";
 import { seedLearningPaths } from "../utils/seedLearningPaths.js";
 import logger from "../utils/logger.js";
 import { sendSuccess, sendError, sendValidationError, sendNotFound } from "../utils/responseHelper.js";
@@ -685,13 +686,8 @@ async function ensureBasicData() {
 async function enhancePathsWithUserData(paths, userProgress, userId) {
     try {
         // Get user's quiz history
-        const userReports = await Report.find({}).limit(50).sort({ createdAt: -1 });
-
-        // Get user details to match reports
         const user = await User.findById(userId);
-        const userQuizReports = userReports.filter(report =>
-            report.username === user.name || report.username === user.email
-        );
+        const userQuizReports = await Report.find(await ownReports(user)).limit(50).sort({ createdAt: -1 });
 
         // Calculate user's subject strengths and weaknesses
         const subjectPerformance = analyzeUserQuizPerformance(userQuizReports);

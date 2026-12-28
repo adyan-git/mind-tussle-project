@@ -1,7 +1,7 @@
 import express from "express";
 import { registerUser, loginUser, getAllUsers, updateUserRole, updateUserTheme, logoutUser, saveCustomTheme, getCustomThemes, deleteCustomTheme, bookmarkQuiz, removeBookmark, getBookmarkedQuizzes, getUserProfile, updateUserProfile, updateUserPreferences, updatePrivacySettings, changePassword, deleteAccount } from "../controllers/userController.js";
 import { getStreakAndGoals, updateDailyGoals, updateDailyActivity } from "../controllers/streakController.js";
-import { verifyToken, adminOnly } from "../middleware/auth.js";
+import { verifyToken, adminOnly, selfOrAdmin } from "../middleware/auth.js";
 import { roleUpdateLimiter } from "../middleware/rateLimiting.js";
 import mongoose from "mongoose";
 import { validate, registerSchema, loginSchema } from "../middleware/validation.js";
@@ -13,6 +13,7 @@ import UserQuiz from "../models/User.js"; // Assuming you have a User model
 import logger from "../utils/logger.js";
 
 const router = express.Router();
+const loginPage = `${process.env.FRONTEND_URL || "http://localhost:5173"}/login`;
 
 router.post("/register", validate(registerSchema), clearCacheByPattern("/api/users"), registerUser);
 router.post("/login", validate(loginSchema), clearCacheByPattern("/api/users"), clearCacheByPattern("/api/dashboard"), loginUser);
@@ -154,7 +155,7 @@ router.get(
     "/google/callback",
     passport.authenticate("google", {
         session: false,
-        failureRedirect: `${process.env.FRONTEND_URL || "http://localhost:5173"}/login`
+        failureRedirect: loginPage
     }),
     async (req, res) => {
         try {
@@ -221,10 +222,15 @@ router.get(
             const frontendURL = process.env.FRONTEND_URL || "http://localhost:5173";
             res.redirect(`${frontendURL}/google-auth?token=${req.user?.token || ''}`);
         }
+    },
+    // eslint-disable-next-line no-unused-vars
+    (error, req, res, _next) => {
+        logger.error({ message: "Google sign-in failed", error: error.message });
+        res.redirect(loginPage);
     }
 );
 
-router.get("/", verifyToken, cache, getAllUsers); // Protected route
+router.get("/", verifyToken, adminOnly, cache, getAllUsers);
 
 // 🔒 SECURITY: New endpoint to get current user data securely
 // IMPORTANT: This must come BEFORE /:id route to avoid "me" being treated as an ID
@@ -319,13 +325,13 @@ router.put("/password", verifyToken, changePassword);
 router.delete("/account", verifyToken, deleteAccount);
 
 router.patch("/update-role", roleUpdateLimiter, verifyToken, adminOnly, clearCacheByPattern("/api/users"), updateUserRole);
-router.post("/:id/theme", verifyToken, clearCacheByPattern("/api/users"), updateUserTheme);
-router.post("/:id/custom-theme", verifyToken, clearCacheByPattern("/api/users"), saveCustomTheme);
-router.get("/:id/custom-themes", verifyToken, getCustomThemes);
-router.delete("/:id/custom-theme", verifyToken, clearCacheByPattern("/api/users"), deleteCustomTheme);
+router.post("/:id/theme", verifyToken, selfOrAdmin, clearCacheByPattern("/api/users"), updateUserTheme);
+router.post("/:id/custom-theme", verifyToken, selfOrAdmin, clearCacheByPattern("/api/users"), saveCustomTheme);
+router.get("/:id/custom-themes", verifyToken, selfOrAdmin, getCustomThemes);
+router.delete("/:id/custom-theme", verifyToken, selfOrAdmin, clearCacheByPattern("/api/users"), deleteCustomTheme);
 
 // This catch-all route MUST come last to avoid matching specific routes like /bookmarks, /me, /streak, etc.
-router.get("/:id", verifyToken, cache, async (req, res) => {
+router.get("/:id", verifyToken, selfOrAdmin, cache, async (req, res) => {
     try {
         const user = await UserQuiz.findById(req.params.id).select("-password");
         if (!user) {

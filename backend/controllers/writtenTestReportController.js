@@ -1,7 +1,8 @@
 import WrittenTestReport from "../models/WrittenTestReport.js";
 import logger from "../utils/logger.js";
-import { sendSuccess, sendError, sendValidationError, sendNotFound, sendCreated } from "../utils/responseHelper.js";
+import { sendSuccess, sendError, sendValidationError, sendNotFound, sendForbidden, sendCreated } from "../utils/responseHelper.js";
 import AppError from "../utils/AppError.js";
+import { reportFilter, canAccessReport } from "../utils/reportAccess.js";
 
 export async function getWrittenTestReports(req, res) {
     logger.info("Fetching all written test reports");
@@ -25,7 +26,7 @@ export async function createWrittenTestReport(req, res) {
             return sendValidationError(res, { username: "Username, testName, and questions are required" }, "Missing required fields");
         }
 
-        const report = new WrittenTestReport({ username, testName, score, total, questions });
+        const report = new WrittenTestReport({ user: req.user.id, username, testName, score, total, questions });
         await report.save();
 
         logger.info(`Successfully created written test report for user ${username} and test ${testName}`);
@@ -40,7 +41,7 @@ export const getWrittenTestReportsUser = async (req, res) => {
     logger.info(`Fetching written test reports for user ${req.query.username || "all users"}`);
     try {
         const username = req.query.username;
-        const reports = await WrittenTestReport.find(username ? { username } : {}).lean();
+        const reports = await WrittenTestReport.find(await reportFilter(req.user, username)).lean();
         logger.info(`Successfully fetched ${reports.length} written test reports for user ${username || "all users"}`);
         return sendSuccess(res, reports, "Written test reports fetched successfully");
     } catch (error) {
@@ -58,6 +59,10 @@ export const getWrittenReportsUserID = async (req, res) => {
         if (!report) {
             logger.warn(`Written test report not found: ${id}`);
             return sendNotFound(res, "Report");
+        }
+
+        if (!await canAccessReport(req.user, report, WrittenTestReport)) {
+            return sendForbidden(res, "You can only view your own reports");
         }
 
         logger.info(`Successfully fetched written test report ${id}`);
@@ -83,6 +88,10 @@ export const deleteWrittenTestReport = async (req, res) => {
             if (!reportItem) {
                 logger.warn(`Written test report not found for deletion with ID: ${id}`);
                 return sendNotFound(res, "Report");
+            }
+
+            if (!await canAccessReport(req.user, reportItem, WrittenTestReport)) {
+                return sendForbidden(res, "You can only delete your own reports");
             }
 
             await WrittenTestReport.findByIdAndDelete(id);

@@ -7,10 +7,12 @@ import mongoose from "mongoose";
 import { createInitialReviewSchedules } from "../services/reviewScheduler.js";
 import logger from "../utils/logger.js";
 import AppError from "../utils/AppError.js";
+import { reportFilter, canAccessReport } from "../utils/reportAccess.js";
 import {
     sendSuccess,
     sendError,
     sendNotFound,
+    sendForbidden,
     sendValidationError,
     sendCreated
 } from "../utils/responseHelper.js";
@@ -141,6 +143,7 @@ export async function createReport(req, res) {
         }
 
         const report = new Report({
+            user: userId,
             username,
             quizName,
             score,
@@ -370,7 +373,7 @@ export const getReportsUser = async (req, res) => {
     logger.info(`Fetching reports for user ${req.query.username || "all users"}`);
     try {
         const username = req.query.username;
-        const reports = await Report.find(username ? { username } : {}).lean();
+        const reports = await Report.find(await reportFilter(req.user, username)).lean();
         logger.info(`Successfully fetched ${reports.length} reports for user ${username || "all users"}`);
 
         // Set cache-control headers to prevent browser caching and ensure fresh data
@@ -401,6 +404,10 @@ export const getReportsUserID = async (req, res) => {
             return sendNotFound(res, "Report");
         }
 
+        if (!await canAccessReport(req.user, report, Report)) {
+            return sendForbidden(res, "You can only view your own reports");
+        }
+
         logger.info(`Successfully fetched report ${id}`);
         return sendSuccess(res, report, "Report fetched successfully");
     } catch (error) {
@@ -424,6 +431,10 @@ export const deleteReport = async (req, res) => {
         if (!reportItem) {
             logger.warn(`Report not found for deletion with ID: ${id}`);
             return sendNotFound(res, "Report");
+        }
+
+        if (!await canAccessReport(req.user, reportItem, Report)) {
+            return sendForbidden(res, "You can only delete your own reports");
         }
 
         await Report.findByIdAndDelete(id);

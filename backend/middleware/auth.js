@@ -44,6 +44,13 @@ export const verifyToken = (req, res, next) => {
 // Alias to match common naming in route files.
 export const protect = verifyToken;
 
+export const selfOrAdmin = (req, res, next) => {
+    if (req.user.role !== "admin" && req.user.id !== req.params.id) {
+        return res.status(403).json({ message: "Access denied." });
+    }
+    return next();
+};
+
 export const adminOnly = (req, res, next) => {
     if (!req.user || req.user.role !== "admin") {
         return res.status(403).json({ message: "Admin access required." });

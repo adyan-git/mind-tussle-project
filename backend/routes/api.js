@@ -33,14 +33,14 @@ router.post("/adaptive", verifyToken, aiQuestionLimiter, clearCacheByPattern("/a
 router.post("/quizzes/gemini-autofill", protect, adminOnly, aiQuestionLimiter, generateQuestionsFromPassage);
 
 // Report Routes
-router.get("/reports", verifyToken, cache, getReports);
+router.get("/reports", verifyToken, adminOnly, cache, getReports);
 router.post("/reports", verifyToken, clearCacheByPattern("/api/reports"), createReport);
 router.get("/reports/user", verifyToken, cache, getReportsUser);
 router.get("/reports/top-scorers", verifyToken, cache, getTopScorers);
 router.get("/reports/:id", verifyToken, cache, getReportsUserID);
 router.delete("/reports/:id", verifyToken, clearCacheByPattern("/api/reports"), deleteReport);
 
-router.get("/written-test-reports", verifyToken, cache, getWrittenTestReports);
+router.get("/written-test-reports", verifyToken, adminOnly, cache, getWrittenTestReports);
 router.post("/written-test-reports", verifyToken, clearCacheByPattern("/api/written-test-reports"), createWrittenTestReport);
 router.get("/written-test-reports/user", verifyToken, cache, getWrittenTestReportsUser);
 router.delete("/written-test-reports/:id", verifyToken, clearCacheByPattern("/api/written-test-reports"), deleteWrittenTestReport);
@@ -50,7 +50,7 @@ router.get("/leaderboard/weekly", verifyToken, cache, getWeeklyXP);
 router.get("/leaderboard/monthly", verifyToken, cache, getMonthlyXP);
 
 // Migration endpoint (admin only)
-router.post("/migrate/quiz-difficulty", verifyToken, clearCacheByPattern("/api/quizzes"), runMigration);
+router.post("/migrate/quiz-difficulty", verifyToken, adminOnly, clearCacheByPattern("/api/quizzes"), runMigration);
 
 // Gamification cleanup endpoints (admin only)
 router.delete("/challenges/cleanup-empty", verifyToken, clearCacheByPattern("/api/gamification"), cleanupEmptyChallenges);

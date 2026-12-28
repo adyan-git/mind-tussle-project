@@ -20,6 +20,7 @@ import "./config/passport.js";
 // Route Imports
 import userRoutes from "./routes/userRoutes.js";
 import apiRoutes from "./routes/api.js";
+import "./middleware/asyncErrors.js";
 import requestLogger from "./middleware/requestLogger.js";
 import errorHandler from "./services/errorHandler.js";
 import writtenTestRoutes from "./routes/writtenTestRoutes.js";

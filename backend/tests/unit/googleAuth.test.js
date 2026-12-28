@@ -1,6 +1,7 @@
 import express from "express";
 import passport from "passport";
 import request from "supertest";
+import User from "../../models/User.js";
 
 const callbackURL = "https://api.example.com/api/users/google/callback";
 
@@ -32,5 +33,27 @@ describe("Google sign-in", () => {
 
     expect(res.status).toBe(302);
     expect(res.headers.location).toBe("https://app.example.com/login");
+  });
+
+  it("returns to the login page when Google rejects the code", async () => {
+    const strategy = passport._strategy("google");
+    jest.spyOn(strategy._oauth2, "getOAuthAccessToken").mockImplementation((code, params, done) => done({ statusCode: 400, data: "invalid_grant" }));
+
+    const res = await request(app).get("/api/users/google/callback?code=bad");
+
+    expect(res.status).toBe(302);
+    expect(res.headers.location).toBe("https://app.example.com/login");
+  });
+
+  it("creates a normal user and hands the frontend a token", async () => {
+    const strategy = passport._strategy("google");
+    jest.spyOn(strategy._oauth2, "getOAuthAccessToken").mockImplementation((code, params, done) => done(null, "access", "refresh", {}));
+    jest.spyOn(strategy, "userProfile").mockImplementation((token, done) => done(null, { displayName: "Asha", emails: [{ value: "asha@example.com" }] }));
+
+    const res = await request(app).get("/api/users/google/callback?code=good");
+
+    expect(res.headers.location).toMatch(/^https:\/\/app\.example\.com\/google-auth\?token=.+\..+\..+/);
+    expect((await User.findOne({ email: "asha@example.com" })).role).toBe("user");
+    await User.deleteMany({});
   });
 });

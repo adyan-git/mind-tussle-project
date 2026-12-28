@@ -64,7 +64,7 @@ export const resetUserXP = async (req, res) => {
     try {
         const { userId } = req.params;
 
-        const user = await UserQuiz.findById(userId);
+        const user = await UserQuiz.findById(userId).select("-password");
         if (!user) {
             logger.error(`User not found with ID: ${userId} for XP reset`);
             return sendNotFound(res, "User");

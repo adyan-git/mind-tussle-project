@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import UserQuiz from "../models/User.js";
 import Quiz from "../models/Quiz.js";
 import Report from "../models/Report.js";
+import { ownReports } from "../utils/reportAccess.js";
 import {
     getCategoryReportsForUser,
     computeRecommendedDifficultyFromReports,
@@ -35,7 +36,7 @@ export const getSmartRecommendations = async (req, res) => {
         }
 
         // Get user's recent performance
-        const recentReports = await Report.find({ username: user.name })
+        const recentReports = await Report.find(await ownReports(user))
             .sort({ createdAt: -1 })
             .limit(10)
             .lean();
@@ -308,11 +309,11 @@ export const getAdaptiveDifficulty = async (req, res) => {
         const categoryKey = category ? normalizeCategoryKey(category) : "general";
 
         const [categoryReports, allReports, authoredPrior] = await Promise.all([
-            getCategoryReportsForUser(user.name, categoryKey),
-            Report.find({ username: user.name }).sort({ createdAt: -1 }).limit(25).lean(),
+            getCategoryReportsForUser(user, categoryKey),
+            Report.find(await ownReports(user)).sort({ createdAt: -1 }).limit(25).lean(),
             difficultyPriorFromAuthoredQuizzes(userId),
         ]);
-        const relatedReports = await getRelatedReports(user.name, categoryKey, allReports);
+        const relatedReports = await getRelatedReports(user, categoryKey, allReports);
 
         const {
             recommendedDifficulty,
@@ -398,7 +399,7 @@ export const getLearningAnalytics = async (req, res) => {
         }
 
         // Get comprehensive performance data
-        const allReports = await Report.find({ username: user.name })
+        const allReports = await Report.find(await ownReports(user))
             .sort({ createdAt: -1 })
             .lean()
             .lean();

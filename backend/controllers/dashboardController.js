@@ -4,6 +4,7 @@ import Report from "../models/Report.js";
 import logger from "../utils/logger.js";
 import mongoose from "mongoose";
 import { sendSuccess, sendError, sendValidationError, sendNotFound, sendUnauthorized, sendForbidden } from "../utils/responseHelper.js";
+import { ownReports } from "../utils/reportAccess.js";
 import AppError from "../utils/AppError.js";
 
 // Achievement system data - Expanded with many more achievements
@@ -146,8 +147,7 @@ export const getDashboardData = async (req, res) => {
             return sendNotFound(res, "User");
         }
 
-        // Get all user reports using the user's name (since reports use username)
-        const reports = await Report.find({ username: user.name }).lean();
+        const reports = await Report.find(await ownReports(user)).lean();
 
         // Calculate basic stats
         let quizFilter;
@@ -172,25 +172,25 @@ export const getDashboardData = async (req, res) => {
             : 0;
 
         // Calculate current streak
-        const currentStreak = await calculateStreak(user.name);
+        const currentStreak = await calculateStreak(user);
 
         // Get weekly progress data
-        const weeklyProgress = await getWeeklyProgress(user.name, timeRange);
+        const weeklyProgress = await getWeeklyProgress(user, timeRange);
 
         // Get category performance
-        const categoryPerformance = await getCategoryPerformance(user.name);
+        const categoryPerformance = await getCategoryPerformance(user);
 
         // Get recent achievements (enhanced system)
         const userAchievements = await getUserAchievements(user.name, user, reports, currentStreak);
 
         // Get study time data
-        const studyTimeData = await getStudyTimeData(user.name, timeRange);
+        const studyTimeData = await getStudyTimeData(user, timeRange);
 
         // Get difficulty distribution
-        const difficultyStats = await getDifficultyStats(user.name);
+        const difficultyStats = await getDifficultyStats(user);
 
         // Get learning streak data
-        const streakData = await getStreakData(user.name);
+        const streakData = await getStreakData(user);
 
         logger.info(`Successfully fetched dashboard data for user ${userId}`);
         return sendSuccess(res, {
@@ -215,9 +215,9 @@ export const getDashboardData = async (req, res) => {
 };
 
 // Calculate user's current streak
-const calculateStreak = async (username) => {
+const calculateStreak = async (user) => {
     try {
-        const reports = await Report.find({ username })
+        const reports = await Report.find(await ownReports(user))
             .sort({ createdAt: -1 })
             .limit(30)
             .lean(); // Check last 30 days
@@ -249,14 +249,15 @@ const calculateStreak = async (username) => {
 
         return streak;
     } catch (error) {
-        logger.error({ message: `Error calculating streak for user ${username}`, error: error.message, stack: error.stack });
+        logger.error({ message: `Error calculating streak for user ${user._id}`, error: error.message, stack: error.stack });
         return 0;
     }
 };
 
 // Get weekly progress data
-const getWeeklyProgress = async (username, timeRange) => {
+const getWeeklyProgress = async (user, timeRange) => {
     try {
+        const own = await ownReports(user);
         const days = timeRange === "year" ? 365 : timeRange === "month" ? 30 : 7;
         const progress = [];
         const today = new Date();
@@ -268,7 +269,7 @@ const getWeeklyProgress = async (username, timeRange) => {
             const endOfDay = new Date(date.setHours(23, 59, 59, 999));
 
             const reports = await Report.find({
-                username,
+                ...own,
                 createdAt: { $gte: startOfDay, $lte: endOfDay }
             });
 
@@ -281,15 +282,15 @@ const getWeeklyProgress = async (username, timeRange) => {
 
         return progress;
     } catch (error) {
-        logger.error({ message: `Error getting weekly progress for user ${username}`, error: error.message, stack: error.stack });
+        logger.error({ message: `Error getting weekly progress for user ${user._id}`, error: error.message, stack: error.stack });
         return Array(7).fill(0);
     }
 };
 
 // Get category performance
-const getCategoryPerformance = async (username) => {
+const getCategoryPerformance = async (user) => {
     try {
-        const reports = await Report.find({ username }).lean();
+        const reports = await Report.find(await ownReports(user)).lean();
         const categoryStats = {};
 
         // Get all unique quiz names from reports
@@ -421,14 +422,15 @@ const getCategoryPerformance = async (username) => {
 
         return finalCategoryPerformance;
     } catch (error) {
-        logger.error({ message: `Error getting category performance for user ${username}`, error: error.message, stack: error.stack });
+        logger.error({ message: `Error getting category performance for user ${user._id}`, error: error.message, stack: error.stack });
         return {};
     }
 };
 
 // Get study time data
-const getStudyTimeData = async (username, timeRange) => {
+const getStudyTimeData = async (user, timeRange) => {
     try {
+        const own = await ownReports(user);
         const days = timeRange === "year" ? 365 : timeRange === "month" ? 30 : 7;
         const labels = [];
         const data = [];
@@ -441,7 +443,7 @@ const getStudyTimeData = async (username, timeRange) => {
             const endOfDay = new Date(date.setHours(23, 59, 59, 999));
 
             const reports = await Report.find({
-                username,
+                ...own,
                 createdAt: { $gte: startOfDay, $lte: endOfDay }
             });
 
@@ -457,15 +459,15 @@ const getStudyTimeData = async (username, timeRange) => {
 
         return { labels, data };
     } catch (error) {
-        logger.error({ message: `Error getting study time data for user ${username}`, error: error.message, stack: error.stack });
+        logger.error({ message: `Error getting study time data for user ${user._id}`, error: error.message, stack: error.stack });
         return { labels: [], data: [] };
     }
 };
 
 // Get difficulty statistics
-const getDifficultyStats = async (username) => {
+const getDifficultyStats = async (user) => {
     try {
-        const reports = await Report.find({ username }).lean();
+        const reports = await Report.find(await ownReports(user)).lean();
         const difficultyStats = { Easy: 0, Medium: 0, Hard: 0 };
 
         reports.forEach(report => {
@@ -482,14 +484,15 @@ const getDifficultyStats = async (username) => {
 
         return difficultyStats;
     } catch (error) {
-        logger.error({ message: `Error getting difficulty stats for user ${username}`, error: error.message, stack: error.stack });
+        logger.error({ message: `Error getting difficulty stats for user ${user._id}`, error: error.message, stack: error.stack });
         return { Easy: 0, Medium: 0, Hard: 0 };
     }
 };
 
 // Get streak data for the last 30 days
-const getStreakData = async (username) => {
+const getStreakData = async (user) => {
     try {
+        const own = await ownReports(user);
         const streakData = [];
         const today = new Date();
         const oneDayMs = 24 * 60 * 60 * 1000;
@@ -500,7 +503,7 @@ const getStreakData = async (username) => {
             const endOfDay = new Date(date.setHours(23, 59, 59, 999));
 
             const reports = await Report.find({
-                username,
+                ...own,
                 createdAt: { $gte: startOfDay, $lte: endOfDay }
             });
 
@@ -513,7 +516,7 @@ const getStreakData = async (username) => {
 
         return streakData;
     } catch (error) {
-        logger.error({ message: `Error getting streak data for user ${username}`, error: error.message, stack: error.stack });
+        logger.error({ message: `Error getting streak data for user ${user._id}`, error: error.message, stack: error.stack });
         return [];
     }
 };
@@ -1528,8 +1531,8 @@ export const getUserAchievementsEndpoint = async (req, res) => {
             return sendNotFound(res, "User");
         }
 
-        const reports = await Report.find({ username: user.name }).lean();
-        const currentStreak = await calculateStreak(user.name);
+        const reports = await Report.find(await ownReports(user)).lean();
+        const currentStreak = await calculateStreak(user);
 
         const achievements = await getUserAchievements(user.name, user, reports, currentStreak);
 

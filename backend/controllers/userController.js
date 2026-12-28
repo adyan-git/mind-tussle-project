@@ -8,6 +8,7 @@ import logger from "../utils/logger.js";
 import mongoose from "mongoose";
 import { sendSuccess, sendError, sendValidationError, sendNotFound, sendUnauthorized, sendCreated } from "../utils/responseHelper.js";
 import AppError from "../utils/AppError.js";
+import { ownReports, nameHasOldReports } from "../utils/reportAccess.js";
 
 /**
  * Normalize IP address (convert IPv6 loopback to IPv4, handle IPv4-mapped IPv6)
@@ -201,7 +202,8 @@ export const loginUser = async (req, res) => {
             return sendNotFound(res, "User");
         }
 
-        const isMatch = await bcrypt.compare(password, user.password);
+        // Accounts created through Google have no password.
+        const isMatch = Boolean(user.password) && await bcrypt.compare(password, user.password);
         if (!isMatch) {
             logger.warn(`Login failed: Invalid credentials for email: ${email}`);
             return sendUnauthorized(res, "Invalid credentials");
@@ -360,7 +362,7 @@ export const loginUser = async (req, res) => {
 export const getAllUsers = async (req, res) => {
     logger.info("Fetching all users");
     try {
-        const users = await UserQuiz.find();
+        const users = await UserQuiz.find().select("-password");
         logger.info(`Successfully fetched ${users.length} users`);
         return sendSuccess(res, users, "Users fetched successfully");
     } catch (error) {
@@ -884,8 +886,8 @@ export const getUserProfile = async (req, res) => {
 
         const [totalQuizzes, completedQuizzes, reports] = await Promise.all([
             Quiz.countDocuments({}),
-            Report.countDocuments({ user: new mongoose.Types.ObjectId(userId) }),
-            Report.find({ user: new mongoose.Types.ObjectId(userId) })
+            Report.countDocuments(await ownReports(user)),
+            Report.find(await ownReports(user))
                 .select("score total")
                 .lean()
         ]);
@@ -928,8 +930,12 @@ export const updateUserProfile = async (req, res) => {
             return sendNotFound(res, "User");
         }
 
-        if (name && name.trim()) {
-            user.name = name.trim();
+        const newName = name?.trim();
+        if (newName && newName !== user.name) {
+            if (await nameHasOldReports(newName)) {
+                return sendValidationError(res, { name: "Name is already in use" }, "That name is already in use");
+            }
+            user.name = newName;
         }
 
         // Add bio and avatarUrl to user if they don't exist in schema

@@ -2,6 +2,7 @@
 import { Schema, model } from "mongoose";
 
 const ReportSchema = new Schema({
+    user: { type: Schema.Types.ObjectId, ref: "UserQuiz" },
     username: { type: String, required: true },
     quizName:   { type: String, required: true },
     /** Mirrors Quiz.category at submit time — used for dynamic topic bucketing */

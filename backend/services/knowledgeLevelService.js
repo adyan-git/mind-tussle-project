@@ -6,6 +6,7 @@
  */
 import mongoose from "mongoose";
 import Report from "../models/Report.js";
+import { ownReports } from "../utils/reportAccess.js";
 import User from "../models/User.js";
 import Quiz from "../models/Quiz.js";
 import logger from "../utils/logger.js";
@@ -91,16 +92,16 @@ export function getRelatedReportsFromPool(allReports, topicKey) {
 }
 
 /**
- * Related-topic reports: uses `pool` if provided, otherwise loads recent rows for `userName`.
- * @param {string} userName
+ * Related-topic reports: uses `pool` if provided, otherwise loads recent rows for `user`.
+ * @param {{ _id: import("mongoose").Types.ObjectId, name: string }} user
  * @param {string} categoryKey
  * @param {object[] | null} [pool] pre-fetched reports (e.g. same query as allReports)
  */
-export async function getRelatedReports(userName, categoryKey, pool = null) {
+export async function getRelatedReports(user, categoryKey, pool = null) {
     const source =
         pool != null
             ? pool
-            : await Report.find({ username: userName }).sort({ createdAt: -1 }).limit(25).lean();
+            : await Report.find(await ownReports(user)).sort({ createdAt: -1 }).limit(25).lean();
     return filterRelatedReportsFromPool(source, categoryKey);
 }
 
@@ -417,7 +418,7 @@ async function getSameTopicSiblingSets(quiz) {
 }
 
 /**
- * @param {string} userName
+ * @param {{ _id: import("mongoose").Types.ObjectId, name: string }} user
  * @param {string} categoryKey normalized topic key (e.g. "ai")
  * @param {{
  *   quizId?: import("mongoose").Types.ObjectId | string,
@@ -425,9 +426,9 @@ async function getSameTopicSiblingSets(quiz) {
  *   siblingTitleKeys?: Set<string> | string[],
  * }} [options]
  */
-export async function getCategoryReportsForUser(userName, categoryKey, options = {}) {
+export async function getCategoryReportsForUser(user, categoryKey, options = {}) {
     const { quizId, siblingQuizIds, siblingTitleKeys } = options;
-    const allReports = await Report.find({ username: userName }).sort({ createdAt: -1 }).lean();
+    const allReports = await Report.find(await ownReports(user)).sort({ createdAt: -1 }).lean();
 
     const key = (categoryKey || "general").toLowerCase();
     if (!categoryKey || key === "general") {
@@ -478,12 +479,12 @@ export async function getKnowledgeProfileForQuiz(userId, quiz) {
     const { categoryKey, siblingQuizIds, siblingTitleKeys } = await getSameTopicSiblingSets(quiz);
 
     const [categoryReports, allReports, authoredPrior] = await Promise.all([
-        getCategoryReportsForUser(user.name, categoryKey, {
+        getCategoryReportsForUser(user, categoryKey, {
             quizId: quiz?._id,
             siblingQuizIds,
             siblingTitleKeys,
         }),
-        Report.find({ username: user.name }).sort({ createdAt: -1 }).limit(25).lean(),
+        Report.find(await ownReports(user)).sort({ createdAt: -1 }).limit(25).lean(),
         difficultyPriorFromAuthoredQuizzes(userId),
     ]);
 
