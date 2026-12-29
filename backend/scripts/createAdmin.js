@@ -25,7 +25,7 @@ const askHidden = async (question) => {
 };
 
 const createAdmin = async () => {
-    const uri = (await askHidden("MongoDB URI (hidden): ")).trim();
+    const uri = (process.env.ADMIN_DB_URI || await askHidden("MongoDB URI (nothing shows as you paste): ")).trim();
 
     // Some local networks refuse the SRV lookups Atlas needs.
     dns.setServers([...dns.getServers(), "8.8.8.8", "1.1.1.1"]);
@@ -42,10 +42,10 @@ const createAdmin = async () => {
         throw new Error("That email already has an account. Use a different one.");
     }
 
-    const password = await askHidden("Password (hidden, 8+ characters): ");
+    const password = await askHidden("Password (nothing shows as you type, 8+ characters): ");
     const { error } = registerSchema.validate({ name, email, password });
     if (error) throw new Error(error.details[0].message);
-    if (password !== await askHidden("Repeat password (hidden): ")) {
+    if (password !== await askHidden("Repeat password (nothing shows as you type): ")) {
         throw new Error("Passwords do not match.");
     }
 

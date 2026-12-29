@@ -11,9 +11,9 @@ const testUri = () => {
   return `mongodb://${host}:${port}/${name}`;
 };
 
-const runScript = (answers, uri = testUri()) => new Promise((resolve) => {
-  const pending = [uri, ...answers];
-  const child = spawn(process.execPath, ["scripts/createAdmin.js"]);
+const runScript = (answers, uri = testUri(), env = {}) => new Promise((resolve) => {
+  const pending = uri ? [uri, ...answers] : [...answers];
+  const child = spawn(process.execPath, ["scripts/createAdmin.js"], { env: { ...process.env, ...env } });
   let output = "";
   let seen = 0;
 
@@ -42,6 +42,14 @@ describe("createAdmin script", () => {
     expect(admin.role).toBe("admin");
     expect(await bcrypt.compare(password, admin.password)).toBe(true);
     expect(output).not.toContain(password);
+    expect(output).not.toContain("mongodb://");
+  }, 20000);
+
+  it("takes the connection string from ADMIN_DB_URI without asking for it", async () => {
+    const { code, output } = await runScript(details, null, { ADMIN_DB_URI: testUri() });
+
+    expect(code).toBe(0);
+    expect(await User.countDocuments({ role: "admin" })).toBe(1);
     expect(output).not.toContain("mongodb://");
   }, 20000);
 
