@@ -162,6 +162,8 @@ const App = () => {
                             <Route path="/login" element={<Login />} />
                             <Route path="/register" element={<Register />} />
                             <Route path="/google-auth" element={<GoogleAuth />} />
+                            <Route path="/privacy-policy" element={<PrivacyPolicy />} />
+                            <Route path="/terms-and-conditions" element={<TermsAndConditions />} />
 
                             {/* Protected Routes */}
                             <Route element={<AuthWrapper><Layout /></AuthWrapper>}>
@@ -203,8 +205,6 @@ const App = () => {
                                 <Route path="/leaderboard" element={<Leaderboard />} />
                                 <Route path="/xp-leaderboard" element={<XPLeaderboard />} />
 
-                                <Route path="/privacy-policy" element={<PrivacyPolicy />} />
-                                <Route path="/terms-and-conditions" element={<TermsAndConditions />} />
                                 <Route path="/refund-policy" element={<RefundPolicy />} />
                                 <Route path="/shipping-policy" element={<ShippingPolicy />} />
                                 <Route path="/contactUs" element={<ContactUs />} />
